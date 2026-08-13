@@ -2001,7 +2001,7 @@ window.storage = {
   async get(key){
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}&select=key,value`,
-      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+      { headers: { apikey: SUPABASE_ANON_KEY } }
     );
     if(!res.ok) throw new Error('Storage get failed: '+res.status);
     const rows = await res.json();
@@ -2013,7 +2013,6 @@ window.storage = {
       method: 'POST',
       headers: {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=minimal'
       },
@@ -2025,7 +2024,7 @@ window.storage = {
   async delete(key){
     const res = await fetch(`${SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}`, {
       method: 'DELETE',
-      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+      headers: { apikey: SUPABASE_ANON_KEY }
     });
     if(!res.ok) throw new Error('Storage delete failed: '+res.status);
     return { key, deleted: true, shared: true };
@@ -2034,7 +2033,7 @@ window.storage = {
     const q = prefix ? `&key=like.${encodeURIComponent(prefix)}*` : '';
     const res = await fetch(
       `${SUPABASE_URL}/rest/v1/kv_store?select=key${q}`,
-      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+      { headers: { apikey: SUPABASE_ANON_KEY } }
     );
     if(!res.ok) throw new Error('Storage list failed: '+res.status);
     const rows = await res.json();
