@@ -3665,8 +3665,13 @@ async function setMyStatus(status){
     }
   }
 
+  // Re-fetch the latest attendance right before merging, so a mark saved by
+  // someone else in the meantime (on another device) isn't overwritten by
+  // this device's possibly-stale local copy — classic last-write-wins bug.
+  const freshAttendance = await getAttendance(state.code, state.date);
+
   const updated = {
-    ...state.attendance,
+    ...freshAttendance,
     [state.employeeId]: status,
     ...(status === 'ooo' ? {['_oooReason_'+state.employeeId]: oooReason} : {}),
     ...(status !== 'ooo' ? {['_oooReason_'+state.employeeId]: ''} : {}),
@@ -4476,7 +4481,10 @@ async function removeEmployee(id){
 
   const group = { ...state.group, employees: (state.group.employees||[]).filter(e=>e.id!==id) };
   state.group = group;
-  const updated = { ...state.attendance };
+  // Re-fetch fresh attendance before deleting this employee's entry, so we
+  // don't clobber marks saved by others since this device last loaded.
+  const freshAttendance = await getAttendance(state.code, state.date);
+  const updated = { ...freshAttendance };
   delete updated[id]; delete updated['_t_'+id];
   state.attendance = updated;
   renderHrBoard();
@@ -4511,7 +4519,10 @@ async function deleteAllEmployees(){
   const removedCount = employees.length;
   const group = { ...state.group, employees: [] };
   state.group = group;
-  const updated = { ...state.attendance };
+  // Re-fetch fresh attendance before clearing entries, for the same reason
+  // as single-employee removal above.
+  const freshAttendance = await getAttendance(state.code, state.date);
+  const updated = { ...freshAttendance };
   employees.forEach(e=>{ delete updated[e.id]; delete updated['_t_'+e.id]; });
   state.attendance = updated;
   renderHrBoard();
@@ -5371,7 +5382,10 @@ async function correctAttendance(id){
   const result = await showCorrectStatusModal(employee, currentStatus, currentOooReason, dateStr);
   if(!result) return;
 
-  const updated = { ...state.attendance };
+  // Re-fetch fresh attendance before applying this correction, so it
+  // doesn't overwrite marks saved by others in the meantime.
+  const freshAttendance = await getAttendance(state.code, dateStr);
+  const updated = { ...freshAttendance };
   delete updated[id];
   delete updated['_t_'+id];
   delete updated['_oooReason_'+id];
