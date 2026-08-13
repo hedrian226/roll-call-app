@@ -1989,6 +1989,59 @@
 </button>
 
 <script>
+// ---------- Supabase-backed shared storage ----------
+// Implements the same window.storage.get/set/delete interface the app
+// already expects, backed by a Supabase Postgres table (kv_store) instead
+// of the hosted-artifact storage API. All teams/attendance data is shared
+// across every visitor via this table.
+const SUPABASE_URL = 'https://wtzukqtoyxfilcudkdqm.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_m-1yxJAxStg5ydbnRs8Rqg_0_ujkH5s';
+
+window.storage = {
+  async get(key){
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}&select=key,value`,
+      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+    );
+    if(!res.ok) throw new Error('Storage get failed: '+res.status);
+    const rows = await res.json();
+    if(!rows.length) return null;
+    return { key, value: rows[0].value, shared: true };
+  },
+  async set(key, value){
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/kv_store`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      },
+      body: JSON.stringify({ key, value, updated_at: new Date().toISOString() })
+    });
+    if(!res.ok) throw new Error('Storage set failed: '+res.status);
+    return { key, value, shared: true };
+  },
+  async delete(key){
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/kv_store?key=eq.${encodeURIComponent(key)}`, {
+      method: 'DELETE',
+      headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }
+    });
+    if(!res.ok) throw new Error('Storage delete failed: '+res.status);
+    return { key, deleted: true, shared: true };
+  },
+  async list(prefix){
+    const q = prefix ? `&key=like.${encodeURIComponent(prefix)}*` : '';
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/kv_store?select=key${q}`,
+      { headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` } }
+    );
+    if(!res.ok) throw new Error('Storage list failed: '+res.status);
+    const rows = await res.json();
+    return { keys: rows.map(r=>r.key), prefix, shared: true };
+  }
+};
+
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
 let toastTimer;
