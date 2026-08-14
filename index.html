@@ -2591,7 +2591,44 @@ async function saveAttendance(code, date, data){
 
 let state = { view:'landing' };
 
+// ---------- Browser back-button support ----------
+// The app is a single-page app that only ever swaps state.view in memory,
+// without ever touching the browser's history. On mobile browsers that
+// means the very first "back" press leaves the page entirely (the app
+// just disappears) instead of stepping back through its own screens.
+// This block teaches the app to push a history entry each time the
+// visible screen changes, and to listen for the back/forward button
+// (popstate) so it can restore the previous screen instead of exiting.
+let __navigatingViaHistory = false;
+let __lastHistoryView = null;
+
+function __cloneStateForHistory(s){
+  try{ return JSON.parse(JSON.stringify(s)); }
+  catch(e){ return { view: s.view }; }
+}
+
+window.addEventListener('popstate', (event)=>{
+  __navigatingViaHistory = true;
+  state = (event.state && event.state.view) ? event.state : { view:'landing' };
+  render();
+  __navigatingViaHistory = false;
+});
+
 function render(){
+  if(!__navigatingViaHistory){
+    const snapshot = __cloneStateForHistory(state);
+    if(__lastHistoryView === null || __lastHistoryView === state.view){
+      // First render, or the same screen re-rendering with fresh data
+      // (e.g. after an edit) - keep it as a single history entry.
+      history.replaceState(snapshot, '', location.href);
+    } else {
+      // The visible screen actually changed - give it its own entry so
+      // the back button can return to the previous screen.
+      history.pushState(snapshot, '', location.href);
+    }
+  }
+  __lastHistoryView = state.view;
+
   if(state.view === 'landing') renderLanding();
   else if(state.view === 'hr-hub') renderHrHub();
   else if(state.view === 'create') renderCreate();
