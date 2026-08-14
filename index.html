@@ -5900,7 +5900,99 @@ function escapeHtml(s){
   return d.innerHTML;
 }
 
-render();
+// ---------- Password recovery landing ----------
+// When someone clicks the "reset password" link Supabase emails out, it
+// redirects back here with an access token in the URL's hash fragment
+// (e.g. #access_token=...&type=recovery). Without this, the app just
+// silently ignores that hash and shows the normal homepage. This checks
+// for that hash first and, if present, shows a "set a new password"
+// screen instead of the usual view.
+function handlePasswordRecoveryLink(){
+  const rawHash = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+  const params = new URLSearchParams(rawHash);
+  const type = params.get('type');
+  const accessToken = params.get('access_token');
+  if(type !== 'recovery' || !accessToken) return false;
+
+  app.innerHTML = `
+    <div class="wrap-inner">
+      <div class="brand" style="margin-bottom:22px;">
+        <div class="mark">— ADMIN —</div>
+        <h1 style="font-size:28px;">Set a new password</h1>
+        <p>Choose a new password for the admin account.</p>
+      </div>
+      <div class="card"><div class="card-inner">
+        <div class="field">
+          <label>New password</label>
+          <input id="recovery-password" type="password" autocomplete="new-password" />
+        </div>
+        <div class="field">
+          <label>Confirm password</label>
+          <input id="recovery-password-confirm" type="password" autocomplete="new-password" />
+        </div>
+        <button class="btn btn-primary btn-block" id="recovery-go">Set password</button>
+        <div class="error" id="recovery-err" style="display:none;"></div>
+      </div></div>
+    </div>
+  `;
+  const pw1 = document.getElementById('recovery-password');
+  const pw2 = document.getElementById('recovery-password-confirm');
+  const err = document.getElementById('recovery-err');
+  pw1.focus();
+  const go = async ()=>{
+    const password = pw1.value;
+    const confirmPassword = pw2.value;
+    if(!password || password.length < 12){
+      err.textContent='Password must be at least 12 characters.'; err.style.display='block'; return;
+    }
+    if(password !== confirmPassword){
+      err.textContent='Passwords do not match.'; err.style.display='block'; return;
+    }
+    const btn = document.getElementById('recovery-go');
+    btn.disabled = true;
+    err.style.display='none';
+    try{
+      const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+        method: 'PUT',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ password })
+      });
+      const data = await res.json().catch(()=>({}));
+      if(!res.ok){ throw new Error(data.msg || data.error_description || 'Could not set password.'); }
+      history.replaceState(null, '', window.location.pathname);
+      app.innerHTML = `
+        <div class="wrap-inner">
+          <div class="brand" style="margin-bottom:22px;">
+            <div class="mark">— ADMIN —</div>
+            <h1 style="font-size:28px;">Password updated</h1>
+            <p>Your new password is set. You can sign in now.</p>
+          </div>
+          <div class="card"><div class="card-inner">
+            <button class="btn btn-primary btn-block" id="go-signin">Go to Admin sign in</button>
+          </div></div>
+        </div>
+      `;
+      document.getElementById('go-signin').onclick = ()=>{ state.view='admin-gate'; render(); };
+    }catch(e){
+      err.textContent = e.message || 'Could not set password — the link may have expired. Request a new one.';
+      err.style.display='block';
+      btn.disabled = false;
+    }
+  };
+  document.getElementById('recovery-go').onclick = go;
+  [pw1, pw2].forEach(inp=>{
+    inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); go(); } });
+  });
+  return true;
+}
+
+if(!handlePasswordRecoveryLink()){
+  render();
+}
 
 // light polling so others' updates show up while a board is open
 setInterval(()=>{
