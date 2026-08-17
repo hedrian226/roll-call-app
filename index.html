@@ -2629,7 +2629,7 @@ async function saveAttendance(code, date, data){
   }
 }
 
-let state = { view:'landing' };
+let state = { view: (location.pathname.replace(/\/+$/, '') || '/') === '/admin' ? (isAdminSignedIn() ? 'admin-panel' : 'admin-gate') : 'landing' };
 
 // ---------- Browser back-button support ----------
 // The app is a single-page app that only ever swaps state.view in memory,
@@ -2768,14 +2768,10 @@ function renderLanding(){
       <div class="landing-tagline">One team. One code. Simple attendance.</div>
     </section>
 
-    <div style="text-align:center;margin-top:36px;">
-      <span id="btn-admin" style="font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted-dark);opacity:0.5;cursor:pointer;">Admin</span>
-    </div>
   `;
 
   document.getElementById('btn-hr').onclick = ()=>{ state.view='hr-hub'; render(); };
   document.getElementById('btn-checkin').onclick = ()=>{ state.view='emp-code'; render(); };
-  document.getElementById('btn-admin').onclick = ()=>{ state.view = isAdminSignedIn() ? 'admin-panel' : 'admin-gate'; render(); };
 }
 
 function renderHrHub(){
@@ -3212,7 +3208,7 @@ function renderAdminGate(){
       </div></div>
     </div>
   `;
-  document.getElementById('back').onclick = ()=>{ state.view='landing'; render(); };
+  document.getElementById('back').onclick = ()=>{ window.location.href='/'; };
   const emailInput = document.getElementById('admin-email');
   const passInput = document.getElementById('admin-password');
   const err = document.getElementById('err');
@@ -3258,8 +3254,8 @@ function renderAdminPanel(){
       </div></div>
     </div>
   `;
-  document.getElementById('back').onclick = ()=>{ state.view='landing'; render(); };
-  document.getElementById('sign-out').onclick = ()=>{ adminSignOut(); state.view='landing'; render(); toast('Signed out'); };
+  document.getElementById('back').onclick = ()=>{ window.location.href='/'; };
+  document.getElementById('sign-out').onclick = ()=>{ adminSignOut(); state.view='admin-gate'; render(); toast('Signed out'); };
   document.getElementById('btn-gen').onclick = async ()=>{
     document.getElementById('btn-gen').disabled = true;
     try{
